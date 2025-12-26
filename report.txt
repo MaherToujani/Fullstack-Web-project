@@ -1,0 +1,92 @@
+
+# Rapport Mini-Projet Web 2 - HelpHub
+
+**Année Universitaire :** 2024-2025
+
+**Institut :** Institut Supérieur de Gestion de Tunis
+
+**Membres du Binôme (ou Monôme) :**
+
+
+**Titre du Projet :** HelpHub - Site de Collecte de Dons
+
+**Date de Remise :** (Date)
+
+---
+
+## 1. Introduction
+
+Ce rapport décrit la conception et la réalisation du site web dynamique "HelpHub", développé dans le cadre du mini-projet de Programmation Web 2. L'objectif principal de ce site est de fournir une plateforme permettant aux associations caritatives de collecter des dons pour financer leurs projets d'aide et aux donateurs de contribuer à ces projets.
+
+Le site met en relation deux types d'acteurs : les responsables d'associations et les donateurs, chacun disposant de fonctionnalités spécifiques après inscription et authentification.
+
+## 2. Technologies Utilisées
+
+* **Frontend :** HTML5, CSS3, JavaScript (pour la validation côté client)
+* **Backend :** PHP (Version X.Y.Z)
+* **Base de données :** MySQL (via phpMyAdmin)
+* **Serveur Web (Local) :** WAMP/XAMPP/MAMP
+* **Extension PHP pour BDD :** PDO (PHP Data Objects)
+
+*(Optionnel : Mentionner Bootstrap si utilisé)*
+
+## 3. Structure du Site et Description des Fichiers
+
+Le site est organisé selon la structure de fichiers suivante :
+
+/helphub/|-- /assets/              # Fichiers CSS, JS, Images|-- /includes/            # Fichiers PHP réutilisables (connexion BDD, header, footer)|-- /uploads/             # Répertoire pour les logos uploadés|-- index.php             # Page d'accueil / Connexion|-- register_association.php # Inscription Association (Formulaire + Traitement PHP)|-- register_donor.php    # Inscription Donateur (Formulaire + Traitement PHP)|-- login.php             # Traitement PHP de la connexion|-- logout.php            # Traitement PHP de la déconnexion|-- /association/         # Pages spécifiques aux responsables d'associations|   |-- dashboard.php|   |-- add_project.php|   |-- list_projects.php|   |-- view_project.php|   |-- profile.php|   |-- delete_project.php|-- /donor/               # Pages spécifiques aux donateurs|   |-- dashboard.php|   |-- view_project.php|   |-- make_donation.php|   |-- donation_history.php|-- HelpHub_DB.sql        # Script SQL de création de la base de données|-- report.txt            # Ce rapport
+**Description des Fichiers Principaux :**
+
+* **`includes/db_connect.php` :** Établit la connexion sécurisée à la base de données MySQL en utilisant PDO et gère les erreurs de connexion.
+* **`includes/header.php` :** Contient le début de la structure HTML (`<head>`, début du `<body>`, navigation principale). Il initialise également les sessions (`session_start()`) et adapte la navigation en fonction du statut de connexion de l'utilisateur.
+* **`includes/footer.php` :** Contient la fin de la structure HTML (pied de page, liens vers JS).
+* **`index.php` :** Sert de page d'accueil et de formulaire de connexion. Redirige les utilisateurs déjà connectés vers leur tableau de bord.
+* **`register_*.php` :** Affichent les formulaires d'inscription et contiennent le code PHP pour valider les données soumises (côté serveur), vérifier l'unicité (email, CIN, pseudo, matricule), gérer l'upload de logo (pour associations), hacher les mots de passe et insérer les nouvelles données dans la base via des requêtes préparées PDO.
+* **`login.php` :** Reçoit les données du formulaire de connexion, vérifie le pseudo dans les deux tables (`donateur` et `responsable_association`), compare le mot de passe fourni avec le hash stocké en base (`password_verify`), et initialise les variables de session (`user_id`, `pseudo`, `role`) en cas de succès avant de rediriger vers le tableau de bord approprié. Gère les erreurs de connexion.
+* **`logout.php` :** Détruit la session PHP en cours et redirige l'utilisateur vers la page de connexion.
+* **`/association/dashboard.php` :** Page d'accueil pour les responsables d'associations connectés. Vérifie les droits d'accès via la session. Propose les liens vers les autres fonctionnalités (ajout, liste, profil).
+* **`/association/add_project.php` :** Affiche le formulaire d'ajout de projet et traite la soumission POST. Valide les données (titre, description, montant > 0, date future) et insère le nouveau projet dans la table `projet` via PDO, en liant l'`id_responsable_association` depuis la session.
+* **`/association/list_projects.php` :** Récupère (via PDO et `WHERE id_responsable_association = ...`) et affiche la liste des projets créés par l'association connectée. Permet de voir les détails et de supprimer un projet si aucun don n'a été reçu (`montant_total_collecte == 0`).
+* **`/association/view_project.php` :** Affiche les détails complets d'un projet spécifique (récupéré via `$_GET['id']` et vérification de propriété). Récupère et liste tous les dons associés à ce projet en joignant les tables `donateur_projet` et `donateur`. Calcule et affiche le montant restant.
+* **`/association/profile.php` :** Récupère et affiche les informations actuelles de l'association et du responsable. Permet la modification de certaines informations (nom, prénom, email, nom assoc, adresse, mot de passe optionnel, logo) via un formulaire POST. Gère la mise à jour en base (PDO `UPDATE`) et le remplacement éventuel du fichier logo.
+* **`/association/delete_project.php` :** Traite la demande de suppression (`$_GET['id']`). Vérifie que le projet appartient à l'utilisateur et que `montant_total_collecte` est à 0 avant d'exécuter la requête `DELETE` via PDO.
+* **`/donor/dashboard.php` :** Page d'accueil pour les donateurs connectés. Affiche la liste des projets actifs (date limite non dépassée ET montant collecté < montant objectif). Implémente une fonctionnalité de recherche par mot-clé dans la description (`WHERE description LIKE ...`).
+* **`/donor/view_project.php` :** Affiche les détails d'un projet sélectionné. Si le projet est actif (non expiré, non financé), affiche le formulaire de don avec une validation du montant maximum possible.
+* **`/donor/make_donation.php` :** Traite la soumission du formulaire de don. Valide le montant (<= montant restant), vérifie l'état du projet. Utilise une **transaction PDO** (`beginTransaction`, `commit`, `rollBack`) pour insérer l'enregistrement dans `donateur_projet` ET mettre à jour `montant_total_collecte` dans la table `projet` de manière atomique. Gère les erreurs et redirige avec un message approprié.
+* **`/donor/donation_history.php` :** Récupère et affiche la liste de tous les dons effectués par le donateur connecté en joignant `donateur_projet` et `projet`. Calcule et affiche le montant total donné.
+* **`assets/js/script.js` :** Contient le code JavaScript pour la validation côté client des formulaires (format CIN, format email, complexité mot de passe, format matricule, champs non vides, montant du don, etc.) pour améliorer l'expérience utilisateur avant la soumission. Utilise des expressions régulières et la manipulation du DOM.
+* **`HelpHub_DB.sql` :** Contient les instructions SQL `CREATE TABLE` et `ALTER TABLE` pour générer la structure complète de la base de données `helphub` avec les tables, colonnes, types de données, clés primaires, clés étrangères et contraintes d'unicité.
+
+## 4. Fonctionnalités Implémentées
+
+*(Lister les fonctionnalités principales réalisées, en se référant aux cas d'utilisation)*
+
+* Inscription (Donateur, Association)
+* Authentification (Login/Logout)
+* Gestion des sessions PHP
+* **Pour Associations :**
+    * Ajout de projets de collecte
+    * Liste des projets créés
+    * Visualisation des détails d'un projet (incluant liste des donateurs et montants)
+    * Suppression de projet (si aucun don)
+    * Gestion du profil (modification informations, logo)
+* **Pour Donateurs :**
+    * Consultation des projets disponibles (avec recherche)
+    * Visualisation des détails d'un projet
+    * Effectuer un don (avec validation du montant)
+    * Consultation de l'historique des dons personnels
+* Validation des formulaires (Côté client avec JS et côté serveur avec PHP)
+* Protection contre les injections SQL (via requêtes préparées PDO)
+* Gestion basique des erreurs (connexion BDD, formulaires)
+
+## 5. Difficultés Rencontrées et Solutions Apportées (Optionnel)
+
+*(Décrire brièvement les éventuels problèmes techniques ou de logique rencontrés et comment ils ont été résolus. Ex: gestion des transactions, validation complexe, configuration serveur local, etc.)*
+
+## 6. Conclusion
+
+Le projet HelpHub a permis de mettre en pratique les concepts de développement web dynamique avec PHP et MySQL. La plateforme réalisée répond aux exigences fonctionnelles principales du cahier des charges, offrant un système d'inscription, d'authentification et des interfaces dédiées pour la gestion des collectes par les associations et la participation des donateurs.
+
+*(Ajouter une phrase sur les améliorations possibles : design plus poussé, notifications, système de paiement réel, etc.)*
+
+---
